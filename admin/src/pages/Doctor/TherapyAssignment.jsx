@@ -194,9 +194,9 @@ const TherapyAssignment = () => {
           medicineId: medObj.uuid || medObj._id,
           medicineName: medObj.medicineName || '',
           unit: medObj.unit || 'Unit',
-          availableStock: medObj.stock ?? medObj.availableStock ?? 0,
+          availableStock: medObj.totalQuantity ?? medObj.totalStock ?? medObj.totalStocks ?? medObj.stock ?? medObj.availableStock ?? 0,
           quantity: row.quantity || 1,
-          price: Number(medObj.sellingPrice || 0)
+          price: Number(medObj.sellingPrice || medObj.purchasePrice || 0)
         };
       }
       return row;
@@ -342,6 +342,9 @@ const TherapyAssignment = () => {
       }
 
       fetchAssignments(formData.patientId, 0, assignmentsSize);
+      medicineService.getActiveMedicines().then(medsRes => {
+        if (medsRes?.success) setActiveMedicines(medsRes.medicines || []);
+      }).catch(() => {});
       navigate('/doctor/therapy-sessions');
     } catch (error) {
       console.error("Assignment error:", error);
@@ -685,8 +688,8 @@ const TherapyAssignment = () => {
                             <option value="">-- Select Medicine --</option>
                             {activeMedicines.map((med) => {
                               const medId = med.uuid || med._id;
-                              const stockVal = med.stock ?? med.availableStock ?? 0;
-                              const priceVal = Number(med.sellingPrice || 0);
+                              const stockVal = med.totalQuantity ?? med.totalStock ?? med.totalStocks ?? med.stock ?? med.availableStock ?? 0;
+                              const priceVal = Number(med.sellingPrice || med.purchasePrice || 0);
                               return (
                                 <option key={medId} value={medId}>
                                   {med.medicineName} ({med.unit || 'Unit'}) — Stock: {stockVal} — ₹{priceVal.toLocaleString('en-IN')}

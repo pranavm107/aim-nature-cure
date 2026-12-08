@@ -34,6 +34,15 @@ const EXPIRY_BADGE = {
   EXPIRING_90_DAYS: 'bg-blue-50 text-blue-700 border-blue-200'
 };
 
+const getMedicineQuantity = (item) =>
+  Number(item?.totalQuantity ?? item?.totalStock ?? item?.totalStocks ?? item?.stock ?? item?.availableStock ?? 0);
+
+const computeStockStatus = (qty, minLevel) => {
+  if (qty <= 0) return 'OUT_OF_STOCK';
+  if (qty <= minLevel) return 'LOW_STOCK';
+  return 'IN_STOCK';
+};
+
 const MedicineInventory = () => {
   // Active Tab: 'stock' | 'catalog' | 'low_stock' | 'expiry'
   const [activeTab, setActiveTab] = useState('stock');
@@ -62,16 +71,10 @@ const MedicineInventory = () => {
   const [editingMedicine, setEditingMedicine] = useState(null);
   const [medicineFormData, setMedicineFormData] = useState({
     medicineName: '',
-    genericName: '',
-    category: 'Ayurveda',
-    brandName: '',
-    manufacturer: '',
-    description: '',
     unit: 'Bottle',
     purchasePrice: '',
-    sellingPrice: '',
+    totalQuantity: 0,
     minimumStockLevel: 10,
-    stock: 0,
     active: true
   });
   const [savingMedicine, setSavingMedicine] = useState(false);
@@ -193,32 +196,20 @@ const MedicineInventory = () => {
       setEditingMedicine(med);
       setMedicineFormData({
         medicineName: med.medicineName || '',
-        genericName: med.genericName || '',
-        category: med.category || 'Ayurveda',
-        brandName: med.brandName || '',
-        manufacturer: med.manufacturer || '',
-        description: med.description || '',
         unit: med.unit || 'Bottle',
-        purchasePrice: med.purchasePrice ?? '',
-        sellingPrice: med.sellingPrice ?? '',
+        purchasePrice: med.purchasePrice ?? med.sellingPrice ?? '',
+        totalQuantity: getMedicineQuantity(med),
         minimumStockLevel: med.minimumStockLevel ?? 10,
-        stock: med.stock ?? med.availableStock ?? 0,
         active: med.active ?? true
       });
     } else {
       setEditingMedicine(null);
       setMedicineFormData({
         medicineName: '',
-        genericName: '',
-        category: 'Ayurveda',
-        brandName: '',
-        manufacturer: '',
-        description: '',
         unit: 'Bottle',
         purchasePrice: '',
-        sellingPrice: '',
+        totalQuantity: 0,
         minimumStockLevel: 10,
-        stock: 0,
         active: true
       });
     }
@@ -235,18 +226,19 @@ const MedicineInventory = () => {
 
     setSavingMedicine(true);
     try {
+      const totalQtyVal = medicineFormData.totalQuantity !== '' ? Number(medicineFormData.totalQuantity) : 0;
+      const purchaseCostVal = medicineFormData.purchasePrice !== '' ? Number(medicineFormData.purchasePrice) : 0;
       const payload = {
         medicineName: medicineFormData.medicineName.trim(),
-        genericName: medicineFormData.genericName.trim() || null,
-        category: medicineFormData.category.trim() || null,
-        brandName: medicineFormData.brandName.trim() || null,
-        manufacturer: medicineFormData.manufacturer.trim() || null,
-        description: medicineFormData.description.trim() || null,
         unit: medicineFormData.unit.trim(),
-        purchasePrice: medicineFormData.purchasePrice ? Number(medicineFormData.purchasePrice) : 0,
-        sellingPrice: medicineFormData.sellingPrice ? Number(medicineFormData.sellingPrice) : 0,
+        purchasePrice: purchaseCostVal,
+        sellingPrice: purchaseCostVal,
         minimumStockLevel: medicineFormData.minimumStockLevel !== '' ? Number(medicineFormData.minimumStockLevel) : 10,
-        stock: medicineFormData.stock !== '' ? Number(medicineFormData.stock) : 0,
+        totalQuantity: totalQtyVal,
+        totalStock: totalQtyVal,
+        totalStocks: totalQtyVal,
+        stock: totalQtyVal,
+        availableStock: totalQtyVal,
         active: medicineFormData.active
       };
 
@@ -527,7 +519,7 @@ const MedicineInventory = () => {
             placeholder={
               activeTab === 'expiry'
                 ? "Search batches / medicines..."
-                : "Search by medicine or generic name..."
+                : "Search by medicine name..."
             }
             className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
           />
@@ -594,12 +586,11 @@ const MedicineInventory = () => {
                   <thead className="bg-slate-50 text-xs uppercase text-slate-500 font-semibold border-b border-slate-200">
                     <tr>
                       <th className="px-4 py-3.5">Medicine Name</th>
-                      <th className="px-4 py-3.5">Category</th>
                       <th className="px-4 py-3.5">Unit</th>
-                      <th className="px-4 py-3.5">Selling Price</th>
+                      <th className="px-4 py-3.5">Purchase Cost</th>
+                      <th className="px-4 py-3.5">Total Quantity</th>
+                      <th className="px-4 py-3.5">Min Stock Threshold</th>
                       <th className="px-4 py-3.5">Stock Status</th>
-                      <th className="px-4 py-3.5">Available Units</th>
-                      <th className="px-4 py-3.5">Min Threshold</th>
                       <th className="px-4 py-3.5">Active Batches</th>
                       <th className="px-4 py-3.5 text-right">Actions</th>
                     </tr>
@@ -607,40 +598,36 @@ const MedicineInventory = () => {
                   <tbody className="divide-y divide-slate-100">
                     {stockList.length === 0 ? (
                       <tr>
-                        <td colSpan="9" className="text-center py-12 text-slate-400">
+                        <td colSpan="8" className="text-center py-12 text-slate-400">
                           No stock records found matching criteria.
                         </td>
                       </tr>
                     ) : (
                       stockList.map((item) => {
-                        const statusObj = STATUS_BADGE[item.stockStatus] || STATUS_BADGE.IN_STOCK;
+                        const totalStockVal = getMedicineQuantity(item);
+                        const minStockVal = Number(item.minimumStockLevel ?? 10);
+                        const computedStatus = computeStockStatus(totalStockVal, minStockVal);
+                        const statusObj = STATUS_BADGE[computedStatus] || STATUS_BADGE.IN_STOCK;
+                        const displayPrice = Number(item.purchasePrice ?? item.sellingPrice ?? 0);
                         return (
-                          <tr key={item.medicineId} className="hover:bg-slate-50/80 transition-colors">
+                          <tr key={item.medicineId || item.uuid} className="hover:bg-slate-50/80 transition-colors">
                             <td className="px-4 py-3">
                               <div className="font-semibold text-slate-800">{item.medicineName}</div>
-                              {item.genericName && (
-                                <div className="text-xs text-slate-400 italic">{item.genericName}</div>
-                              )}
-                            </td>
-                            <td className="px-4 py-3">
-                              <span className="px-2 py-0.5 rounded text-xs bg-slate-100 text-slate-700">
-                                {item.category || 'General'}
-                              </span>
                             </td>
                             <td className="px-4 py-3 text-slate-700">{item.unit || 'Unit'}</td>
                             <td className="px-4 py-3 font-medium text-slate-800">
-                              ₹{Number(item.sellingPrice || 0).toFixed(2)}
+                              ₹{displayPrice.toFixed(2)}
                             </td>
+                            <td className="px-4 py-3 font-bold text-slate-800 text-base">
+                              {totalStockVal}
+                            </td>
+                            <td className="px-4 py-3 text-slate-500">{minStockVal}</td>
                             <td className="px-4 py-3">
                               <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${statusObj.className}`}>
-                                <span className={`w-1.5 h-1.5 rounded-full ${item.stockStatus === 'OUT_OF_STOCK' ? 'bg-rose-500' : item.stockStatus === 'LOW_STOCK' ? 'bg-amber-500' : 'bg-emerald-500'}`} />
+                                <span className={`w-1.5 h-1.5 rounded-full ${computedStatus === 'OUT_OF_STOCK' ? 'bg-rose-500' : computedStatus === 'LOW_STOCK' ? 'bg-amber-500' : 'bg-emerald-500'}`} />
                                 {statusObj.label}
                               </span>
                             </td>
-                            <td className="px-4 py-3 font-bold text-slate-800 text-base">
-                              {item.stock ?? item.availableStock ?? 0}
-                            </td>
-                            <td className="px-4 py-3 text-slate-500">{item.minimumStockLevel ?? 10}</td>
                             <td className="px-4 py-3">
                               <button
                                 onClick={() => handleViewBatches(item.medicineId, item.medicineName)}
@@ -674,56 +661,45 @@ const MedicineInventory = () => {
                   <thead className="bg-slate-50 text-xs uppercase text-slate-500 font-semibold border-b border-slate-200">
                     <tr>
                       <th className="px-4 py-3.5">Medicine Name</th>
-                      <th className="px-4 py-3.5">Category</th>
-                      <th className="px-4 py-3.5">Brand / Mfr</th>
                       <th className="px-4 py-3.5">Unit</th>
-                      <th className="px-4 py-3.5">Purchase Price</th>
-                      <th className="px-4 py-3.5">Selling Price</th>
-                      <th className="px-4 py-3.5">Stock</th>
-                      <th className="px-4 py-3.5">Min Stock</th>
-                      <th className="px-4 py-3.5">Status</th>
+                      <th className="px-4 py-3.5">Purchase Cost</th>
+                      <th className="px-4 py-3.5">Total Quantity</th>
+                      <th className="px-4 py-3.5">Min Stock Threshold</th>
+                      <th className="px-4 py-3.5">Stock Status</th>
                       <th className="px-4 py-3.5 text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {catalogList.length === 0 ? (
                       <tr>
-                        <td colSpan="10" className="text-center py-12 text-slate-400">
+                        <td colSpan="7" className="text-center py-12 text-slate-400">
                           No medicines registered in catalog. Click "Add Medicine" to create one.
                         </td>
                       </tr>
                     ) : (
-                      catalogList.map((med) => (
+                      catalogList.map((med) => {
+                        const medTotalStock = getMedicineQuantity(med);
+                        const medMinStock = Number(med.minimumStockLevel ?? 10);
+                        const medStockStatus = computeStockStatus(medTotalStock, medMinStock);
+                        const medStatusBadge = STATUS_BADGE[medStockStatus] || STATUS_BADGE.IN_STOCK;
+                        const displayPrice = Number(med.purchasePrice ?? med.sellingPrice ?? 0);
+                        return (
                         <tr key={med.uuid || med._id} className="hover:bg-slate-50/80 transition-colors">
                           <td className="px-4 py-3">
                             <div className="font-semibold text-slate-800">{med.medicineName}</div>
-                            {med.genericName && (
-                              <div className="text-xs text-slate-400 italic">{med.genericName}</div>
-                            )}
-                          </td>
-                          <td className="px-4 py-3 text-slate-700">{med.category || 'N/A'}</td>
-                          <td className="px-4 py-3 text-slate-700">
-                            <div>{med.brandName || 'Generic'}</div>
-                            {med.manufacturer && (
-                              <div className="text-xs text-slate-400">{med.manufacturer}</div>
-                            )}
                           </td>
                           <td className="px-4 py-3 text-slate-700">{med.unit || 'Unit'}</td>
-                          <td className="px-4 py-3 text-slate-700">
-                            ₹{Number(med.purchasePrice || 0).toFixed(2)}
-                          </td>
                           <td className="px-4 py-3 font-semibold text-slate-800">
-                            ₹{Number(med.sellingPrice || 0).toFixed(2)}
+                            ₹{displayPrice.toFixed(2)}
                           </td>
                           <td className="px-4 py-3 font-bold text-slate-800">
-                            {med.stock ?? med.availableStock ?? 0}
+                            {medTotalStock}
                           </td>
-                          <td className="px-4 py-3 text-slate-600">{med.minimumStockLevel ?? 10}</td>
+                          <td className="px-4 py-3 text-slate-600">{medMinStock}</td>
                           <td className="px-4 py-3">
-                            <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold ${
-                              med.active ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-100 text-slate-600 border border-slate-200'
-                            }`}>
-                              {med.active ? 'Active' : 'Inactive'}
+                            <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${medStatusBadge.className}`}>
+                              <span className={`w-1.5 h-1.5 rounded-full ${medStockStatus === 'OUT_OF_STOCK' ? 'bg-rose-500' : medStockStatus === 'LOW_STOCK' ? 'bg-amber-500' : 'bg-emerald-500'}`} />
+                              {medStatusBadge.label}
                             </span>
                           </td>
                           <td className="px-4 py-3 text-right">
@@ -745,7 +721,8 @@ const MedicineInventory = () => {
                             </div>
                           </td>
                         </tr>
-                      ))
+                        );
+                      })
                     )}
                   </tbody>
                 </table>
@@ -778,8 +755,8 @@ const MedicineInventory = () => {
                       </tr>
                     ) : (
                       lowStockList.map((item) => {
-                        const available = item.stock ?? item.availableStock ?? 0;
-                        const min = item.minimumStockLevel ?? 10;
+                        const available = getMedicineQuantity(item);
+                        const min = Number(item.minimumStockLevel ?? 10);
                         const deficit = min - available;
                         return (
                           <tr key={item.medicineId} className="hover:bg-amber-50/30 transition-colors">
@@ -938,39 +915,6 @@ const MedicineInventory = () => {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Generic / Botanical Name</label>
-              <input
-                type="text"
-                value={medicineFormData.genericName}
-                onChange={(e) => setMedicineFormData({ ...medicineFormData, genericName: e.target.value })}
-                placeholder="e.g. Withania somnifera"
-                className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Category</label>
-              <input
-                type="text"
-                value={medicineFormData.category}
-                onChange={(e) => setMedicineFormData({ ...medicineFormData, category: e.target.value })}
-                placeholder="e.g. Ayurveda, Naturopathy, Herbs"
-                className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Brand Name</label>
-              <input
-                type="text"
-                value={medicineFormData.brandName}
-                onChange={(e) => setMedicineFormData({ ...medicineFormData, brandName: e.target.value })}
-                placeholder="e.g. Himalaya, Kottakkal"
-                className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20"
-              />
-            </div>
-            <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">Unit of Measure *</label>
               <select
                 required
@@ -990,9 +934,9 @@ const MedicineInventory = () => {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Default Purchase Cost (₹)</label>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Purchase Cost (₹)</label>
               <input
                 type="number"
                 step="0.01"
@@ -1004,14 +948,13 @@ const MedicineInventory = () => {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Default Selling Price (₹)</label>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Total Quantity</label>
               <input
                 type="number"
-                step="0.01"
                 min="0"
-                value={medicineFormData.sellingPrice}
-                onChange={(e) => setMedicineFormData({ ...medicineFormData, sellingPrice: e.target.value })}
-                placeholder="0.00"
+                value={medicineFormData.totalQuantity}
+                onChange={(e) => setMedicineFormData({ ...medicineFormData, totalQuantity: e.target.value })}
+                placeholder="0"
                 className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20"
               />
             </div>
@@ -1026,28 +969,6 @@ const MedicineInventory = () => {
                 className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20"
               />
             </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Stock (Initial / Available Stock)</label>
-              <input
-                type="number"
-                min="0"
-                value={medicineFormData.stock}
-                onChange={(e) => setMedicineFormData({ ...medicineFormData, stock: e.target.value })}
-                placeholder="0"
-                className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Description / Indications</label>
-            <textarea
-              rows="2"
-              value={medicineFormData.description}
-              onChange={(e) => setMedicineFormData({ ...medicineFormData, description: e.target.value })}
-              placeholder="Clinical indications, usage guidelines, dosage recommendations..."
-              className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20"
-            />
           </div>
 
           {editingMedicine && (

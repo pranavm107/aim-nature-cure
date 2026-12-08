@@ -11,10 +11,22 @@ export const medicineService = {
    */
   createMedicine: async (data) => {
     try {
+      const stockVal = Number(data.totalQuantity ?? data.quantity ?? data.totalStock ?? data.totalStocks ?? data.stock ?? data.availableStock ?? 0);
+      const purchaseVal = Number(data.purchasePrice ?? 0);
+      const sellingVal = data.sellingPrice !== undefined && data.sellingPrice !== null && data.sellingPrice !== ''
+        ? Number(data.sellingPrice)
+        : purchaseVal;
       const payload = {
         ...data,
+        purchasePrice: purchaseVal,
+        sellingPrice: sellingVal,
         minimumStockLevel: Number(data.minimumStockLevel ?? 10),
-        stock: Number(data.stock ?? 0)
+        totalQuantity: stockVal,
+        stock: stockVal,
+        totalStock: stockVal,
+        totalStocks: stockVal,
+        availableStock: stockVal,
+        active: data.active !== undefined ? data.active : true
       };
       const response = await apiClient.post('/medicines', payload);
       return {
@@ -131,11 +143,23 @@ export const medicineService = {
    */
   updateMedicine: async (id, data) => {
     try {
+      const stockVal = Number(data.totalQuantity ?? data.quantity ?? data.totalStock ?? data.totalStocks ?? data.stock ?? data.availableStock ?? 0);
+      const purchaseVal = Number(data.purchasePrice ?? 0);
+      const sellingVal = data.sellingPrice !== undefined && data.sellingPrice !== null && data.sellingPrice !== ''
+        ? Number(data.sellingPrice)
+        : purchaseVal;
       const payload = {
         ...data,
         uuid: id,
+        purchasePrice: purchaseVal,
+        sellingPrice: sellingVal,
         minimumStockLevel: Number(data.minimumStockLevel ?? 10),
-        stock: Number(data.stock ?? 0)
+        totalQuantity: stockVal,
+        stock: stockVal,
+        totalStock: stockVal,
+        totalStocks: stockVal,
+        availableStock: stockVal,
+        active: data.active !== undefined ? data.active : true
       };
       const response = await apiClient.put(`/medicines/${id}`, payload);
       return {

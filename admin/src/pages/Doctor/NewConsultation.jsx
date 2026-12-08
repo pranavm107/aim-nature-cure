@@ -132,7 +132,7 @@ const NewConsultation = () => {
       // Issue prescribed medicines through pharmacy
       if (validMeds.length > 0) {
         try {
-          await medicineIssueService.issueMedicine({
+          const issueRes = await medicineIssueService.issueMedicine({
             patientId: formData.patientId,
             items: validMeds.map(m => ({
               medicineId: m.medicineId,
@@ -141,8 +141,12 @@ const NewConsultation = () => {
             notes: 'Prescribed during clinical consultation',
             createInvoice: true
           });
+          if (issueRes && !issueRes.success) {
+            toast.warn(issueRes.message || 'Consultation saved, but medicine stock could not be deducted');
+          }
         } catch (issueErr) {
           console.error("Auto issue error:", issueErr);
+          toast.warn(issueErr?.response?.data?.message || issueErr?.message || 'Consultation saved, but medicine stock could not be deducted');
         }
       }
 
@@ -268,7 +272,7 @@ const NewConsultation = () => {
                         <option value="">-- Choose Medicine --</option>
                         {activeMedicines.map(m => (
                           <option key={m.uuid || m._id} value={m.uuid || m._id}>
-                            {m.medicineName} ({m.unit}) - Stock: {m.availableStock ?? 'N/A'}
+                            {m.medicineName} ({m.unit}) - Qty: {m.totalQuantity ?? m.totalStock ?? m.totalStocks ?? m.stock ?? m.availableStock ?? 0}
                           </option>
                         ))}
                       </select>

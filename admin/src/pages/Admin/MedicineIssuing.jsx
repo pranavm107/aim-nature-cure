@@ -60,6 +60,18 @@ const MedicineIssuing = () => {
   const [isReceiptOpen, setIsReceiptOpen] = useState(false);
   const [loadingReceipt, setLoadingReceipt] = useState(false);
 
+  const refreshActiveMedicines = useCallback(async () => {
+    try {
+      const medRes = await medicineService.getActiveMedicines();
+      if (medRes.success) {
+        setActiveMedicines(medRes.medicines || []);
+      }
+      setMedicineBatchesMap({});
+    } catch (err) {
+      console.error('Error refreshing active medicines:', err);
+    }
+  }, []);
+
   // Load Patients and Active Medicines on Mount
   useEffect(() => {
     const initData = async () => {
@@ -117,8 +129,10 @@ const MedicineIssuing = () => {
     updated[index].batchId = ''; // default auto FIFO
 
     const matchedMed = activeMedicines.find(m => (m.uuid || m._id) === medicineId);
-    if (matchedMed && matchedMed.sellingPrice) {
-      updated[index].unitPrice = matchedMed.sellingPrice;
+    if (matchedMed) {
+      updated[index].unitPrice = matchedMed.sellingPrice || matchedMed.purchasePrice || '';
+    } else {
+      updated[index].unitPrice = '';
     }
 
     setIssueForm({ ...issueForm, items: updated });
@@ -248,6 +262,7 @@ const MedicineIssuing = () => {
           ]
         });
         loadIssues();
+        refreshActiveMedicines();
       } else {
         toast.error(res.message || 'Failed to issue medicine');
       }
@@ -289,14 +304,14 @@ const MedicineIssuing = () => {
         actions={
           <div className="flex items-center gap-2">
             <button
-              onClick={loadIssues}
+              onClick={() => { loadIssues(); refreshActiveMedicines(); }}
               className="px-3.5 py-2 border border-slate-200 text-slate-700 bg-white rounded-lg hover:bg-slate-50 transition-colors flex items-center gap-2 text-sm font-medium shadow-sm"
             >
               <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-primary' : ''}`} />
               Refresh
             </button>
             <button
-              onClick={() => setIsNewIssueOpen(true)}
+              onClick={() => { refreshActiveMedicines(); setIsNewIssueOpen(true); }}
               className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors flex items-center gap-2 text-sm font-medium shadow-sm"
             >
               <Send className="w-4 h-4" />
@@ -528,7 +543,7 @@ const MedicineIssuing = () => {
                           <option value="">-- Choose Medicine --</option>
                           {activeMedicines.map(m => (
                             <option key={m.uuid || m._id} value={m.uuid || m._id}>
-                              {m.medicineName} (Stock: {m.availableStock ?? 'N/A'})
+                              {m.medicineName} (Qty: {m.totalQuantity ?? m.totalStock ?? m.totalStocks ?? m.stock ?? m.availableStock ?? 0})
                             </option>
                           ))}
                         </select>
